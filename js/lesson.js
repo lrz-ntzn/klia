@@ -13,7 +13,7 @@ function esc(s) {
 }
 
 export const UNITS = [
-  { id: 'hangul', title: 'Hangul reading', blurb: 'See a letter, pick its name' },
+  { id: 'hangul', title: 'Hangul reading', blurb: 'See a name, pick the letter' },
   { id: 'basics', title: 'Numbers basics', blurb: 'Digits and the big places' },
   { id: 'pronouns', title: 'Pronouns', blurb: 'Who, and when to drop them' },
   { id: 'verbs', title: 'Verbs', blurb: 'Meanings and endings' },
