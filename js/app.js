@@ -6,6 +6,7 @@ import * as Speak from './speak.js';
 import { renderSoundChart, ipaOf, contrastTip } from './sounds.js';
 import { listDecks, getDeck } from './decks.js';
 import { openStudy, getStudy, focusCard, openMix, refreshStudy } from './study.js';
+import { UNITS, unlocked, crownCount, assembleSession, openLesson, openSpeed, badgeList, ensurePath } from './lesson.js';
 import { starterDrills, starterFocusLabel } from './build-drills.js';
 import { speechStyle, tuneDrill } from './register.js';
 
@@ -62,6 +63,11 @@ function refreshHud() {
     parts.setAttribute('aria-pressed', state.parts ? 'true' : 'false');
   }
   $$('#register-bar [data-reg]').forEach(btn => btn.classList.toggle('on', btn.dataset.reg === speechStyle(state)));
+  const styleLabel = $('#style-label');
+  if (styleLabel) {
+    const names = { polite: 'Polite', formal: 'Formal', casual: 'Casual' };
+    styleLabel.textContent = names[speechStyle(state)] || 'Polite';
+  }
   const mute = $('#mute-btn');
   if (mute) {
     const off = !!state.muted;
@@ -134,7 +140,7 @@ function startHangul() {
   stopDrillClock();
   const root = $('[data-view="hangul"]');
   root.innerHTML = `
-    <button type="button" id="open-sounds" class="sound-link">Sound chart — 40 jamo, with sounds you already know</button>
+    <button type="button" id="open-sounds" class="sound-link">Sound chart: 40 jamo, with sounds you already know</button>
     <div class="row" style="margin-bottom:10px">
       <button id="mode-srs" class="primary">SRS cards</button>
       <button id="mode-timed">Fast read (30s)</button>
@@ -743,55 +749,51 @@ function deckStat(deck) {
 }
 
 function renderHome() {
-  const decks = listDecks();
   const today = xpToday();
   const goal = Math.min(100, Math.round(today / DAILY_GOAL * 100));
+  const path = ensurePath(state);
+  const level = Math.floor((state.xp || 0) / 80) + 1;
+  const continued = (path.lessons || 0) > 0;
+  const nodes = UNITS.map((unit, i) => {
+    const open = unlocked(state, i);
+    const crowns = crownCount(state, unit.id);
+    const stars = [1, 2, 3].map(n => `<i class="${n <= crowns ? 'on' : ''}">★</i>`).join('');
+    const chest = i < UNITS.length - 1
+      ? `<div class="chest ${path.chests[unit.id] ? 'open' : ''}" aria-hidden="true"></div>`
+      : '';
+    return `<button type="button" class="path-node ${open ? '' : 'locked'}" data-unit="${unit.id}" ${open ? '' : 'disabled'}>
+        <span class="path-index">${i + 1}</span>
+        <span class="deck-copy">
+          <span class="deck-title">${unit.title}</span>
+          <span class="muted">${open ? unit.blurb : 'Finish the previous unit'}</span>
+          <span class="stars">${stars}</span>
+        </span>
+      </button>${chest}`;
+  }).join('');
+  const badges = badgeList(state);
   $('[data-view="home"]').innerHTML = `
     <div class="hero">
       ${state.mascot ? mascot('idle') : ''}
       <div class="hero-copy">
-        <h2>Build a sentence</h2>
-        <p class="muted">Pick a deck, or mix categories. English → Korean. Progress stays on this phone.</p>
+        <h2>Level ${level}</h2>
+        <p class="muted">About 10 cards. Due reviews come first.</p>
       </div>
       <div class="goal-ring" style="--pct:${goal}" title="Daily goal ${DAILY_GOAL} XP">
         <span class="goal-core"><strong>${today}</strong><small>/${DAILY_GOAL}</small></span>
       </div>
     </div>
-    <button type="button" class="mix-card" id="review-due">
-      <span class="deck-title">Review due</span>
-      <span class="muted">Missed cards from every deck, mixed together.</span>
-    </button>
-    <button type="button" class="mix-card" id="custom-mix">
-      <span class="deck-title">Custom mix</span>
-      <span class="muted">Tick categories from any deck and study them together.</span>
-    </button>
-    <div class="deck-list" id="deck-list">
-      ${decks.map((deck) => {
-        const color = TILES[deck.id] || '#1cb0f6';
-        const pct = deckProgress(deck);
-        return `
-        <button type="button" class="deck-card" data-deck="${deck.id}" style="--tile:${color}">
-          <span class="ring" style="--pct:${pct}"><span class="ring-core" style="color:${color}">${deck.title.slice(0, 1)}</span></span>
-          <span class="deck-copy">
-            <span class="deck-title">${deck.title}</span>
-            <span class="muted">${deck.blurb}</span>
-            <span class="deck-stat">${deckStat(deck)}</span>
-          </span>
-        </button>`;
-      }).join('')}
-    </div>
-    <h2 class="section-label">More practice</h2>
-    <div class="stack">
-      <button type="button" id="home-hangul">Hangul reading</button>
-      <button type="button" id="home-sounds">Sound chart</button>
-      <button type="button" id="home-vocab">Vocab and mic</button>
+    <button type="button" id="play-btn" class="play-btn">${continued ? 'Continue' : 'Play'}</button>
+    <div class="path" id="path-list">${nodes}</div>
+    <div class="badge-row">
+      ${badges.map(b => `<span class="badge ${b.on ? 'on' : ''}">${b.label}</span>`).join('')}
     </div>`;
-  $('#custom-mix').onclick = () => startMix();
-  $('#review-due').onclick = () => startDue();
-  $$('#deck-list [data-deck]').forEach(b => b.onclick = () => startStudy(b.dataset.deck));
-  $('#home-hangul').onclick = () => setView('hangul');
-  $('#home-sounds').onclick = () => setView('sounds');
-  $('#home-vocab').onclick = () => setView('vocab');
+  $('#play-btn').onclick = () => startPlay();
+  $$('#path-list .path-node').forEach(btn => {
+    btn.onclick = () => {
+      if (btn.disabled) return;
+      startPlay(btn.dataset.unit);
+    };
+  });
 }
 
 function renderPractice() {
@@ -803,16 +805,40 @@ function renderPractice() {
     ['어디 가요?', 'Where are you going?'],
     ['배고파요', "I'm hungry"],
   ];
+  const decks = listDecks();
+  const reg = speechStyle(state);
   $('[data-view="practice"]').innerHTML = `
     <div class="card">
-      <h2>More practice</h2>
-      <p class="muted">Hangul reading and the mic sit here so the decks stay first. ${support.recognition ? 'Speech recognition is ready.' : 'This browser has no speech recognition. Playback can still work.'} ${support.synthesis ? 'Korean playback is ready.' : ''}</p>
+      <h2>Practice</h2>
+      <p class="muted">Decks, notes, and settings. ${support.recognition ? 'Speech recognition is ready.' : 'This browser has no speech recognition. Playback can still work.'}</p>
     </div>
+    <div class="register-bar" id="register-bar" role="group" aria-label="Speech style">
+      <button type="button" data-reg="polite" class="${reg === 'polite' ? 'on' : ''}">Polite</button>
+      <button type="button" data-reg="formal" class="${reg === 'formal' ? 'on' : ''}">Formal</button>
+      <button type="button" data-reg="casual" class="${reg === 'casual' ? 'on' : ''}">Casual</button>
+    </div>
+    <p class="muted">Polite is 해요체. Formal is 합쇼체. Casual is 반말.</p>
     <div class="stack">
+      <button type="button" id="parts-btn" class="${state.parts ? 'on' : ''}" aria-pressed="${state.parts ? 'true' : 'false'}">Word parts: ${state.parts ? 'on' : 'off'}</button>
+      <button type="button" id="audio-toggle">${state.audioFirst ? 'Audio first: on' : 'Audio first: off'}</button>
+      <button type="button" id="roman-toggle">${state.romanize ? 'Romanization: on' : 'Romanization: off'}</button>
+      <button type="button" id="speed-btn">Speed round (60s)</button>
+      <button type="button" id="custom-mix">Custom mix</button>
       <button type="button" id="go-hangul">Hangul flash cards</button>
       <button type="button" id="go-sounds">Sound chart</button>
       <button type="button" id="go-vocab">Vocab list and mic</button>
       <button type="button" id="go-syntax">Sentence builder</button>
+    </div>
+    <h2 class="section-label">Decks</h2>
+    <div class="deck-list" id="deck-list">
+      ${decks.map(deck => `
+        <button type="button" class="deck-card" data-deck="${deck.id}">
+          <span class="deck-copy">
+            <span class="deck-title">${deck.title}</span>
+            <span class="muted">${deck.blurb || ''}</span>
+            <span class="deck-stat">${deckStat(deck)}</span>
+          </span>
+        </button>`).join('')}
     </div>
     <h2 class="section-label">Say it</h2>
     <div class="card" id="say-list">
@@ -829,6 +855,19 @@ function renderPractice() {
   $('#go-sounds').onclick = () => setView('sounds');
   $('#go-vocab').onclick = () => setView('vocab');
   $('#go-syntax').onclick = () => setView('syntax');
+  $('#custom-mix').onclick = () => startMix();
+  $('#speed-btn').onclick = () => startSpeed();
+  $('#roman-toggle').onclick = () => { state.romanize = !state.romanize; persist(); renderPractice(); };
+  $('#parts-btn').onclick = () => { state.parts = !state.parts; persist(); refreshStudy(); renderPractice(); };
+  $('#audio-toggle').onclick = () => { state.audioFirst = !state.audioFirst; persist(); renderPractice(); };
+  $$('#register-bar [data-reg]').forEach(btn => btn.onclick = () => {
+    state.register = btn.dataset.reg;
+    persist();
+    refreshStudy();
+    if (view === 'syntax') startSyntax();
+    renderPractice();
+  });
+  $$('#deck-list [data-deck]').forEach(b => b.onclick = () => startStudy(b.dataset.deck));
   $$('#say-list [data-play]').forEach(b => b.onclick = () => Speak.speakKo(b.dataset.play).catch(() => toast('Audio unavailable')));
   $$('#say-list [data-mic]').forEach(b => b.onclick = async () => {
     toast('Listening…');
@@ -849,7 +888,44 @@ function studyHooks() {
     speak: (text) => Speak.speakKo(text).catch(() => toast('Audio unavailable')),
     listen: Speak.checkPronunciation,
     exit: () => setView('home'),
+    onLevel: (level) => {
+      const box = $('#level-up');
+      if (!box) return;
+      box.hidden = false;
+      box.textContent = 'Level ' + level;
+      playLevel();
+      setTimeout(() => { box.hidden = true; }, 1600);
+    },
   };
+}
+
+function playLevel() {
+  const box = $('#level-up');
+  if (box) box.classList.add('show');
+  setTimeout(() => { if (box) box.classList.remove('show'); }, 1600);
+}
+
+function startPlay(unitId) {
+  const drills = data.sentences ? data.sentences.drills : [];
+  const pack = assembleSession(state, data, getDeck, drills, unitId);
+  if (!pack.cards.length) {
+    toast('No cards in this unit yet.');
+    return;
+  }
+  setView('study');
+  openLesson($('[data-view="study"]'), pack, state, studyHooks());
+}
+
+function startSpeed() {
+  const drills = data.sentences ? data.sentences.drills : [];
+  const pack = assembleSession(state, data, getDeck, drills);
+  if (pack.cards.length < 4) {
+    toast('Need a few more cards first.');
+    return;
+  }
+  setView('study');
+  $('#title').textContent = 'Speed round';
+  openSpeed($('[data-view="study"]'), pack.cards, state, studyHooks());
 }
 
 function startDue() {
@@ -917,7 +993,6 @@ function renderProgress() {
     <div class="card">
       <h2>Settings</h2>
       <div class="stack">
-        <button type="button" id="audio-toggle">${state.audioFirst ? 'Audio first: on' : 'Audio first: off'}</button>
         <button type="button" id="mascot-toggle">${state.mascot ? 'Mascot: on' : 'Mascot: off'}</button>
         <button type="button" id="confetti-toggle">${state.confetti ? 'Confetti: on' : 'Confetti: off'}</button>
       </div>
@@ -954,7 +1029,6 @@ function renderProgress() {
       <input type="file" id="import-file" accept="application/json,.json" class="hidden">
       <button id="reset-btn">Reset all progress</button>
     </div>`;
-  $('#audio-toggle').onclick = () => { state.audioFirst = !state.audioFirst; persist(); renderProgress(); };
   $('#mascot-toggle').onclick = () => { state.mascot = !state.mascot; persist(); renderProgress(); };
   $('#confetti-toggle').onclick = () => { state.confetti = !state.confetti; persist(); renderProgress(); };
   $('#export-btn').onclick = () => {
@@ -1022,12 +1096,8 @@ async function main() {
     persist();
     refreshStudy();
     if (view === 'syntax') startSyntax();
+    else if (view === 'practice') renderPractice();
   });
-  $('#parts-btn').onclick = () => {
-    state.parts = !state.parts;
-    persist();
-    refreshStudy();
-  };
   $('#install-btn').onclick = async () => {
     if (window.__installPrompt) {
       window.__installPrompt.prompt();

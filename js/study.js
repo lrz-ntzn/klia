@@ -230,14 +230,14 @@ function showPicker() {
 
 function reviewSheet(deck) {
   if (deck.mix) {
-    return `<details class="review" open><summary>Review</summary><p class="muted">This mix interleaves the categories you tick. Missed cards from every deck can also be studied from Review due on the home screen.</p></details>`;
+    return `<details class="review"><summary>Notes</summary><p class="muted">This mix interleaves the categories you tick. Missed cards from every deck also show up in Play.</p></details>`;
   }
   const cards = visibleCards(deck, deck.cards && deck.cards.length ? deck.cards : session.sourceCards).map(c => viewOf(c));
   const rules = cards.filter(c => c.kind === 'explain');
   const rows = cards.filter(c => c.kind !== 'explain').slice(0, 8);
   const more = cards.filter(c => c.kind !== 'explain').length - rows.length;
-  return `<details class="review" open>
-    <summary>Review</summary>
+  return `<details class="review">
+    <summary>Notes</summary>
     ${rules.map(c => `<p><strong>${esc(c.prompt)}</strong> ${esc(c.note || c.answer || '')}</p>`).join('')}
     ${rows.length ? `<table class="sheet"><tbody>${rows.map(c => `<tr><th>${esc(c.digit || c.prompt)}</th><td>${esc(c.answer)}</td></tr>`).join('')}</tbody></table>` : ''}
     ${more > 0 ? `<p class="muted">${more} more items are in the cards.</p>` : ''}
@@ -531,7 +531,7 @@ function wirePlay(scope) {
 }
 
 function glossHtml(text) {
-  const rr = romanize(text);
+  const rr = session.state.romanize ? romanize(text) : '';
   const notes = soundNotes(text);
   const rrLine = rr && rr !== text ? `<div class="rr">${esc(rr)}</div>` : '';
   const ipa = notes.map(n => `<p class="ipa-note"><span class="sound-ipa">${esc(n.symbol)} ${esc(n.ipa)}</span> ${esc(n.note)}</p>`).join('');

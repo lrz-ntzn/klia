@@ -1,4 +1,4 @@
-const CACHE = 'kian-korean-v7';
+const CACHE = 'kian-korean-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './js/mascot.js',
   './js/fx.js',
   './js/register.js',
+  './js/lesson.js',
   './assets/fonts/nunito-700.woff2',
   './assets/fonts/nunito-800.woff2',
   './data/hangul.json',

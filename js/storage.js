@@ -21,7 +21,11 @@ const defaultState = () => ({
   parts: false,
   audioFirst: false,
   mascot: false,
-  confetti: false,
+  confetti: true,
+  romanize: false,
+  gameVersion: 1,
+  path: { crowns: {}, chests: {}, lessons: 0, answered: 0, perfect: 0, badges: {} },
+  speedBest: 0,
   createdAt: Date.now(),
   updatedAt: Date.now(),
 });
@@ -31,7 +35,13 @@ export function load() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return defaultState();
     const data = JSON.parse(raw);
-    return { ...defaultState(), ...data };
+    const merged = { ...defaultState(), ...data, path: { ...defaultState().path, ...(data.path || {}) } };
+    if (!data.gameVersion) {
+      merged.gameVersion = 1;
+      merged.confetti = true;
+      if (data.romanize == null) merged.romanize = false;
+    }
+    return merged;
   } catch {
     return defaultState();
   }

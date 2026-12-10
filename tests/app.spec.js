@@ -6,16 +6,18 @@ test.describe('Kian Korean', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(BASE + '/');
     await expect(page.getByRole('heading', { name: 'Kian Korean' })).toBeVisible();
-    await expect(page.locator('.deck-card[data-deck="pronouns"]')).toBeVisible();
-    await expect(page.locator('.deck-card')).toHaveCount(12);
-    await expect(page.locator('.deck-card').first()).toHaveAttribute('data-deck', 'basics');
+    await expect(page.locator('#play-btn')).toBeVisible();
+    await expect(page.locator('.path-node')).toHaveCount(8);
+    await expect(page.locator('.path-node').first()).toHaveAttribute('data-unit', 'hangul');
+    await expect(page.locator('.path-node').nth(1)).toBeDisabled();
     await expect(page.getByText('Hey there')).toHaveCount(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
     expect(overflow).toBe(false);
     await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('#go-hangul').click();
     await expect(page.locator('.flash-char')).toBeVisible();
-    await page.locator('.nav button[data-nav="syntax"]').click();
+    await page.locator('.nav button[data-nav="practice"]').click();
+    await page.locator('#go-syntax').click();
     await expect(page.locator('.en-prompt')).toBeVisible();
     await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('#go-vocab').click();
@@ -44,7 +46,8 @@ test.describe('Kian Korean', () => {
 
   test('syntax tap-to-place and check', async ({ page }) => {
     await page.goto(BASE + '/');
-    await page.locator('.nav button[data-nav="syntax"]').click();
+    await page.locator('.nav button[data-nav="practice"]').click();
+    await page.locator('#go-syntax').click();
     await expect(page.locator('.en-prompt')).toBeVisible();
     const count = await page.locator('#bank-row .tile').count();
     expect(count).toBeGreaterThan(0);
@@ -64,7 +67,8 @@ test.describe('Kian Korean', () => {
 
   test('pointer drag moves tile to drop row', async ({ page }) => {
     await page.goto(BASE + '/');
-    await page.locator('.nav button[data-nav="syntax"]').click();
+    await page.locator('.nav button[data-nav="practice"]').click();
+    await page.locator('#go-syntax').click();
     const tile = page.locator('#bank-row .tile').first();
     const drop = page.locator('#drop-row');
     const tb = await tile.boundingBox();
@@ -231,6 +235,7 @@ test.describe('Kian Korean', () => {
   test('pronoun deck holds the answer until Next', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(BASE + '/');
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('.deck-card[data-deck="pronouns"]').click();
     await expect(page.getByRole('button', { name: 'Personal' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'When-to-drop quiz' })).toBeVisible();
@@ -244,7 +249,7 @@ test.describe('Kian Korean', () => {
     await page.locator('#study-flip').click();
     await page.locator('#study-reveal').click();
     await expect(page.locator('.fb-char')).toContainText('저');
-    await expect(page.locator('.rr')).toContainText('jeo');
+    await expect(page.locator('.rr')).toHaveCount(0);
     const prompt = await page.locator('.prompt').innerText();
     await page.waitForTimeout(350);
     await expect(page.locator('.prompt')).toHaveText(prompt);
@@ -262,6 +267,7 @@ test.describe('Kian Korean', () => {
   test('verb answer color-codes the morphemes', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(BASE + '/');
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('.deck-card[data-deck="verbs"]').click();
     await expect(page.getByRole('button', { name: 'Present' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Irregulars' })).toBeVisible();
@@ -276,7 +282,7 @@ test.describe('Kian Korean', () => {
     await expect(page.locator('.fb-banner.ok')).toBeVisible();
     await expect(page.locator('.morph .m-stem')).toHaveText('먹');
     await expect(page.locator('.morph .m-end')).toHaveText('어요');
-    await expect(page.locator('.rr')).toContainText('meogeoyo');
+    await expect(page.locator('.rr')).toHaveCount(0);
     await expect(page.locator('.sound-ipa').first()).toContainText('[ʌ]');
     await expect(page.locator('[data-speak]').first()).toBeVisible();
   });
@@ -284,6 +290,7 @@ test.describe('Kian Korean', () => {
   test('number system trainer shows the full answer', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(BASE + '/');
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('.deck-card[data-deck="systems"]').click();
     await page.locator('#cat-start').click();
     await page.evaluate(() => window.__kian.focusCard('sys-0'));
@@ -299,6 +306,7 @@ test.describe('Kian Korean', () => {
 
   test('color card shows a swatch and the adjective', async ({ page }) => {
     await page.goto(BASE + '/');
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('.deck-card[data-deck="colors"]').click();
     await expect(page.getByRole('button', { name: 'Nouns' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Adjective forms' })).toBeVisible();
@@ -315,6 +323,7 @@ test.describe('Kian Korean', () => {
   test('sentence builder accepts a dropped pronoun and shows SVO beside SOV', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(BASE + '/');
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('.deck-card[data-deck="builder"]').click();
     await page.locator('#syn-filters button[data-f="starter"]').click();
     await expect(page.locator('.en-prompt')).toHaveText('I eat rice.');
@@ -338,10 +347,12 @@ test.describe('Kian Korean', () => {
     await page.goto(BASE + '/');
     await page.evaluate(async () => navigator.serviceWorker.ready);
     await page.reload();
+    await page.locator('.nav button[data-nav="practice"]').click();
     await expect(page.locator('.deck-card')).toHaveCount(12);
     await expect(page.locator('.deck-card').first()).toHaveAttribute('data-deck', 'basics');
     await context.setOffline(true);
     await page.reload();
+    await page.locator('.nav button[data-nav="practice"]').click();
     await expect(page.locator('.deck-card[data-deck="pronouns"]')).toBeVisible();
     await expect(page.locator('.deck-card')).toHaveCount(12);
     await expect(page.locator('.deck-card').first()).toHaveAttribute('data-deck', 'basics');
@@ -350,7 +361,7 @@ test.describe('Kian Korean', () => {
   test('service worker cache includes the decks', async ({ page }) => {
     await page.goto(BASE + '/');
     const sw = await page.evaluate(async () => (await fetch('sw.js')).text());
-    expect(sw).toContain("const CACHE = 'kian-korean-v7'");
+    expect(sw).toContain("const CACHE = 'kian-korean-v8'");
     expect(sw).toContain('./js/decks.js');
     expect(sw).toContain('./js/study.js');
     const body = await page.content();
@@ -362,6 +373,7 @@ test.describe('Kian Korean', () => {
   test('category choice is remembered and a custom mix stays in the ticked sets', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(BASE + '/');
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('.deck-card[data-deck="verbs"]').click();
     await page.locator('#cat-none').click();
     await page.locator('.cat-row', { hasText: 'Meanings' }).click();
@@ -370,10 +382,12 @@ test.describe('Kian Korean', () => {
     await page.locator('#cat-start').click();
     await page.locator('#study-back').click();
     await page.reload();
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('.deck-card[data-deck="verbs"]').click();
     await expect(page.locator('.cat-row', { hasText: 'Meanings' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.cat-row', { hasText: 'Past' })).toHaveAttribute('aria-pressed', 'false');
     await page.locator('#study-back').click();
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('#custom-mix').click();
     await expect(page.getByRole('heading', { name: 'Custom mix' })).toBeVisible();
     await page.locator('#cat-none').click();
@@ -391,6 +405,7 @@ test.describe('Kian Korean', () => {
   test('numbers basics switches sino, native, and both', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(BASE + '/');
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('.deck-card[data-deck="basics"]').click();
     await expect(page.locator('.num-toggle')).toBeVisible();
     await page.locator('[data-num="sino"]').click();
@@ -423,6 +438,7 @@ test.describe('Kian Korean', () => {
     await page.locator('#study-check').click();
     await expect(page.locator('.fb-banner.ok .digit-xl')).toHaveText('100');
     await page.reload();
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('.deck-card[data-deck="basics"]').click();
     await expect(page.locator('[data-num="both"]')).toHaveAttribute('aria-pressed', 'true');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('kian-korean-v1')));
@@ -434,8 +450,10 @@ test.describe('Kian Korean', () => {
   test('review sheet, register, jejueo, and install', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(BASE + '/');
+    await page.locator('.nav button[data-nav="practice"]').click();
     await expect(page.locator('#register-bar [data-reg="formal"]')).toBeVisible();
     await expect(page.locator('#install-btn')).toBeVisible();
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('.deck-card[data-deck="jeju"]').click();
     await expect(page.locator('.review')).toContainText('critically endangered');
     await expect(page.locator('#cat-start')).toContainText('Start flashcards');
@@ -444,8 +462,10 @@ test.describe('Kian Korean', () => {
     await expect(page.locator('.prompt')).toContainText('Welcome');
     await page.locator('#study-reveal').click();
     await expect(page.locator('.fb-char')).toContainText('혼저옵서예');
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('#register-bar [data-reg="formal"]').click();
     await page.locator('.nav button[data-nav="home"]').click();
+    await page.locator('.nav button[data-nav="practice"]').click();
     await page.locator('.deck-card[data-deck="verbs"]').click();
     await page.locator('.cat-row', { hasText: 'Present' }).click();
     await page.locator('#cat-none').click();
@@ -455,6 +475,17 @@ test.describe('Kian Korean', () => {
     await page.locator('#study-reveal').click();
     await expect(page.locator('.fb-banner')).toContainText('먹습니다');
     await expect(page.locator('body')).not.toHaveClass(/parts-on/);
+  });
+
+  test('play runs a short mixed lesson', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(BASE + '/');
+    await page.locator('#play-btn').click();
+    await expect(page.locator('.prompt, .q-kicker').first()).toBeVisible();
+    const button = page.locator('#q-choices button, .choice-grid button').first();
+    await button.click();
+    await expect(page.locator('.fb-banner')).toBeVisible();
+    await expect(page.locator('#study-next')).toContainText('Continue');
   });
 
   test('number readings and romanization', async ({ page }) => {
